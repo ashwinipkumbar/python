@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quick Notes</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Arial, sans-serif;
+      background: #f4f7fb;
+      color: #172033;
+    }
+    body {
+      max-width: 680px;
+      margin: 40px auto;
+      padding: 0 20px;
+    }
+    h1 { margin-bottom: 8px; }
+    form {
+      display: grid;
+      gap: 10px;
+      margin: 24px 0;
+    }
+    textarea, button {
+      font: inherit;
+    }
+    textarea {
+      min-height: 100px;
+      resize: vertical;
+      padding: 12px;
+      border: 1px solid #bcc7d9;
+      border-radius: 8px;
+    }
+    button {
+      width: fit-content;
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 16px;
+      background: #3157d5;
+      color: white;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    #status { min-height: 20px; color: #b42318; }
+    ul {
+      list-style: none;
+      padding: 0;
+      display: grid;
+      gap: 10px;
+    }
+    li {
+      background: white;
+      border: 1px solid #dce3ef;
+      border-radius: 8px;
+      padding: 14px;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <h1>Quick Notes</h1>
+  <p>Add a note and it will be saved in a local JSON file.</p>
+
+  <form id="note-form">
+    <textarea id="note-text" maxlength="500" required
+      placeholder="Write a note..."></textarea>
+    <button type="submit">Save note</button>
+  </form>
+  <div id="status" role="status"></div>
+  <ul id="notes"></ul>
+
+  <script>
+    const form = document.querySelector("#note-form");
+    const text = document.querySelector("#note-text");
+    const status = document.querySelector("#status");
+    const list = document.querySelector("#notes");
+    const button = form.querySelector("button");
+
+    function render(notes) {
+      list.replaceChildren(...notes.map(note => {
+        const item = document.createElement("li");
+        item.textContent = note;
+        return item;
+      }));
+    }
+
+    async function loadNotes() {
+      const response = await fetch("/api/notes");
+      if (!response.ok) throw new Error("Could not load notes.");
+      const data = await response.json();
+      render(data.notes);
+    }
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      status.textContent = "";
+      button.disabled = true;
+
+      try {
+        const response = await fetch("/api/notes", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({text: text.value})
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not save note.");
+        render(data.notes);
+        text.value = "";
+        text.focus();
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    loadNotes().catch(error => {
+      status.textContent = error.message;
+    });
+  </script>
+</body>
+</html>
